@@ -1,5 +1,5 @@
 import os
-
+import sqlite3
 from pymongo import MongoClient
 
 from affichage import Affichage
@@ -8,9 +8,18 @@ from vues import OPTIONS_ECRAN_TITRE, VueEcranTitre
 
 
 def main():
-    client = MongoClient(os.getenv("MONGO_URL"))
-    db = client["game_db"]
+    #client = MongoClient(os.getenv("MONGO_URL"))
+    #db = client["game_db"]
     game = Game(Player("Joueur", 0, [], []), db, Vague(1, [], db))
+
+
+#Connect to the SQLite database (or create it if it doesn't exist)
+    conn = sqlite3.connect('db.db')
+    cursor = conn.cursor()
+
+
+
+
 
     try:
         while True:
@@ -28,7 +37,7 @@ def main():
             if quitter:
                 game.Exit()
     finally:
-        client.close()
+        conn.close()
 
 
 if __name__ == "__main__":

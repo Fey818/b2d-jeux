@@ -131,8 +131,13 @@ CREATE TABLE IF NOT EXISTS "inventory" (
 INSERT INTO "characters" ("id", "name", "hp", "defense", "attack") VALUES
 	(1, 'Chevalier', 120, 15, 18),
 	(2, 'Mage', 80, 8, 25),
-	(3, 'Archer', 95, 10, 22);
-
+	(3, 'Archer', 95, 10, 22),
+	(4, 'Voleur', 90, 9, 24),
+	(5, 'Paladin', 110, 18, 16),
+	(6, 'Barbare', 140, 12, 20),
+	(7, 'Clerc', 100, 12, 19),
+	(8, 'Chasseur', 105, 11, 23);
+    
 INSERT INTO "difficulty" ("id", "lap", "health_multiplier", "attack_multiplier", "defense_multiplier", "item_multiplier") VALUES
 	(1, 1, 1.0, 1.0, 1.0, 1.0),
 	(2, 3, 1.25, 1.2, 1.15, 1.1),

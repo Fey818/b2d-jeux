@@ -4,8 +4,10 @@ CREATE TABLE IF NOT EXISTS "monsters" (
 	"hp" INTEGER,
 	"defense" INTEGER,
 	"attack" INTEGER,
+	"id_dropable" INTEGER,
 	PRIMARY KEY("id"),
-	FOREIGN KEY ("id") REFERENCES "monstre_waves"("id")
+	FOREIGN KEY ("id") REFERENCES "monster_waves"("id"),
+	FOREIGN KEY ("id_dropable") REFERENCES "dropable"("id")
 	ON UPDATE NO ACTION ON DELETE NO ACTION
 );
 
@@ -77,9 +79,9 @@ CREATE TABLE IF NOT EXISTS "scores" (
 	ON UPDATE NO ACTION ON DELETE NO ACTION
 );
 
-CREATE TABLE IF NOT EXISTS "monstre_waves" (
+CREATE TABLE IF NOT EXISTS "monster_waves" (
 	"id" INTEGER NOT NULL,
-	"id_monstre" INTEGER,
+	"id_monster" INTEGER,
 	"id_vague" INTEGER,
 	PRIMARY KEY("id"),
 	FOREIGN KEY ("id") REFERENCES "waves"("id")
@@ -160,7 +162,7 @@ INSERT INTO "waves" ("id", "start_num", "end_num") VALUES
 	(2, 4, 6),
 	(3, 7, 10);
 
-INSERT INTO "monstre_waves" ("id", "id_monstre", "id_vague") VALUES
+INSERT INTO "monster_waves" ("id", "id_monster", "id_vague") VALUES
 	(1, 1, 1),
 	(2, 2, 1),
 	(3, 3, 2),

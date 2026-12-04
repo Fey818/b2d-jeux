@@ -8,14 +8,19 @@ from vues import OPTIONS_ECRAN_TITRE, VueEcranTitre
 
 
 def main():
-    #client = MongoClient(os.getenv("MONGO_URL"))
+    #client  MongoClient(os.getenv("MONGO_URL"))
     #db = client["game_db"]
-    game = Game(Player("Joueur", 0, [], []), db, Vague(1, [], db))
+    conn = sqlite3.connect('db.db')
+    cursor = conn.cursor()
+    game = Game(Player("Joueur", 0, [], []), cursor, Vague(1, [], cursor))
+
+    
 
 
 #Connect to the SQLite database (or create it if it doesn't exist)
-    conn = sqlite3.connect('db.db')
-    cursor = conn.cursor()
+    
+
+
 
 
 

@@ -13,6 +13,7 @@ from model import (CharacterDB, CharacterSaveDB, Difficulty, MonsterDB, MonsterS
 ACTION_ATTAQUER, ACTION_OBJET, ACTION_PASSER, ACTION_SAUVEGARDER = range(4)
 
 
+
 @dataclass
 class Item:
     name: str

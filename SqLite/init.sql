@@ -7,7 +7,6 @@ CREATE TABLE IF NOT EXISTS "monsters" (
 	"id_dropable" INTEGER,
 	PRIMARY KEY("id"),
 	FOREIGN KEY ("id") REFERENCES "monster_waves"("id"),
-	FOREIGN KEY ("id_dropable") REFERENCES "dropable"("id")
 	ON UPDATE NO ACTION ON DELETE NO ACTION
 );
 

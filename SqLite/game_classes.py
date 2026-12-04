@@ -1,4 +1,5 @@
 import copy
+import sqlite3
 import random
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
@@ -11,6 +12,8 @@ from model import (CharacterDB, CharacterSaveDB, Difficulty, MonsterDB, MonsterS
                    SaveDB, ScoreDB, VagueDB)
 
 ACTION_ATTAQUER, ACTION_OBJET, ACTION_PASSER, ACTION_SAUVEGARDER = range(4)
+#remplace "db" par "cursor" dans les fonctions utilisant la base de données SQLite
+
 
 
 
@@ -216,14 +219,14 @@ class Character(Entity):
         )
 
     @classmethod
-    def FromSave(cls, db, data: CharacterSaveDB) -> "Character":
-        base = CharacterDB.find_by_name(db, data.name)
+    def FromSave(cls, cursor, data: CharacterSaveDB) -> "Character":
+        base = CharacterDB.find_by_name(cursor, data.name)
         if base is None:
             raise ValueError(f"Personnage inconnu : {data.name}")
         character = cls.FromDTO(base)
         character.hp = max(0, min(data.hp, character.max_hp))
         for item in data.equipement:
-            character.EquipItem(item.to_game_item(db))
+            character.EquipItem(item.to_game_item(cursor))
         return character
 
     def ToSave(self) -> CharacterSaveDB:
@@ -241,16 +244,16 @@ class Player:
         # Assuming the team is full when it has 3 characters
         return len(self.team) >= 3
 
-    def _get_available_characters(self, db) -> List[Character]:
-        result = CharacterDB.find_all(db)
+    def _get_available_characters(self, cursor) -> List[Character]:
+        result = CharacterDB.find_all(cursor)
 
         return [Character.FromDTO(data) for data in result]
 
     def GetAliveCharacters(self) -> List[Character]:
         return [char for char in self.team if char.IsAlive()]
 
-    def CreateTeam(self, db):
-        available_characters = self._get_available_characters(db)
+    def CreateTeam(self, cursor):
+        available_characters = self._get_available_characters(cursor)
         while not self._is_team_full() and available_characters:
             to_add = self.PickCharacter(available_characters)
             if to_add is None:
@@ -305,16 +308,16 @@ class Player:
 
 
 class Vague:
-    def __init__(self, vague_actuelle: int, monsters: List[Enemy], db):
+    def __init__(self, vague_actuelle: int, monsters: List[Enemy],cursor):
         self.vague_actuelle = vague_actuelle
         self.monsters = monsters
-        self.db = db
+        self.cursor = cursor
         self.save_requested = False
 
     def PickEnemies(self) -> None:
-        vague = VagueDB.find_wave_number(self.db, self.vague_actuelle)
+        vague = VagueDB.find_wave_number(self.cursor, self.vague_actuelle)
         lap = self.GetDifficulty()
-        possible_monsters = VagueDB.get_enemies(self.db, vague, lap)
+        possible_monsters = VagueDB.get_enemies(self.cursor, vague, lap)
         # copie : random.choices peut tirer plusieurs fois le même monstre
         self.monsters = [copy.deepcopy(monster)
                          for monster in random.choices(possible_monsters, k=3)]
@@ -403,19 +406,19 @@ class Vague:
         return [MonsterSaveDB(name=mon.name, hp=mon.hp) for mon in self.GetAliveMonsters()]
 
     @classmethod
-    def FromSave(cls, db, vague_actuelle: int, monsters: List[MonsterSaveDB]) -> "Vague":
-        vague = cls(vague_actuelle, [], db)
-        difficulty = Difficulty.get_difficulty(db, vague.GetDifficulty())
+    def FromSave(cls, cursor, vague_actuelle: int, monsters: List[MonsterSaveDB]) -> "Vague":
+        vague = cls(vague_actuelle, [], cursor)
+        difficulty = Difficulty.get_difficulty(cursor, vague.GetDifficulty())
         for saved in monsters:
             # le nom peut avoir été suffixé ("Goblin 2") pour les doublons
             base_name = saved.name
-            dto = MonsterDB.find_by_name(db, base_name)
+            dto = MonsterDB.find_by_name(cursor, base_name)
             if dto is None:
                 base_name = saved.name.rsplit(" ", 1)[0]
-                dto = MonsterDB.find_by_name(db, base_name)
+                dto = MonsterDB.find_by_name(cursor, base_name)
             if dto is None:
                 raise ValueError(f"Monstre inconnu : {saved.name}")
-            enemy = dto.to_enemy(db, difficulty)
+            enemy = dto.to_enemy(cursor, difficulty)
             enemy.name = saved.name
             enemy.hp = max(0, min(saved.hp, enemy.max_hp))
             vague.monsters.append(enemy)
@@ -424,10 +427,9 @@ class Vague:
 
 class Game:
 
-    def __init__(self, player: Player, mongoClient, vague: Vague):
+    def __init__(self, player: Player, cursor, vague: Vague):
         self.player = player
-        # base de données MongoDB (client["game_db"])
-        self.mongoClient = mongoClient
+        self.cursor = cursor
         self.vague = vague
 
     def _ask_player_name(self) -> str:
@@ -443,31 +445,31 @@ class Game:
             monsters=self.vague.ToSave(),
             inventaire=list(self.player.inventory)
         )
-        save_data.save(self.mongoClient)
+        save_data.save(self.cursor)
         Affichage.display_vue(VueInfoTour(
             self.player.team, f"Partie de {self.player.name} sauvegardée (vague {self.vague.vague_actuelle})", self.vague.monsters))
 
     def LoadGame(self) -> bool:
         """Charge une sauvegarde et la joue. Retourne True si le joueur veut quitter."""
-        save_data = SaveDB.find_all(self.mongoClient)
+        save_data = SaveDB.find_all(self.cursor)
         choix = Affichage.display_vue(
             VueChargerSauvegarde(save_data), len(save_data))
         if choix is None or not save_data:
             return False
         save = save_data[choix]
-        team = [Character.FromSave(self.mongoClient, char) for char in save.equipe]
-        inventory: List[Item] = [item.to_game_item(self.mongoClient)
+        team = [Character.FromSave(self.cursor, char) for char in save.equipe]
+        inventory: List[Item] = [item.to_game_item(self.cursor)
                                  for item in save.inventaire]
         self.player = Player(save.player_name, save.score, team, inventory)
         self.vague = Vague.FromSave(
-            self.mongoClient, save.vague_actuelle, save.monsters)
+            self.cursor, save.vague_actuelle, save.monsters)
         return self._play()
 
     def LaunchGame(self) -> bool:
         """Lance une nouvelle partie. Retourne True si le joueur veut quitter."""
         self.player = Player(self._ask_player_name(), 0, [], [])
-        self.vague = Vague(1, [], self.mongoClient)
-        self.player.CreateTeam(self.mongoClient)
+        self.vague = Vague(1, [], self.cursor)
+        self.player.CreateTeam(self.cursor)
         return self._play()
 
     def _play(self) -> bool:
@@ -479,16 +481,16 @@ class Game:
 
     def GameOver(self) -> bool:
         ScoreDB(player_name=self.player.name,
-                score=self.player.score).save(self.mongoClient)
+                score=self.player.score).save(self.cursor)
         # partie perdue : la sauvegarde n'a plus de sens
-        SaveDB.delete(self.mongoClient, self.player.name)
+        SaveDB.delete(self.cursor, self.player.name)
         Affichage.display_vue(VueInfoTour(
             self.player.team, f"Votre équipe est vaincue à la vague {self.vague.vague_actuelle}.\nScore final : {self.player.score}", self.vague.monsters))
         choix = Affichage.display_vue(VueGameOver(), 2)
         return choix == 1
 
     def ShowLeaderboard(self):
-        leaderboard_data = ScoreDB.get_leaderboard(self.mongoClient)
+        leaderboard_data = ScoreDB.get_leaderboard(self.cursor)
         Affichage.display_vue(VueLeaderboard(leaderboard_data))
 
     def Exit(self):

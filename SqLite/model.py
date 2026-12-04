@@ -12,7 +12,7 @@ if TYPE_CHECKING:
     from game_classes import Enemy, Equipable, Consumable
 
 
-import sqlite3
+
 #passer de MongoDB à SQLite pour la gestion des données
 
 
